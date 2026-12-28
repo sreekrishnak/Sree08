@@ -4,10 +4,6 @@
 )
 
 from flask_cors import CORS
-from werkzeug.security import (
-    generate_password_hash,
-    check_password_hash
-)
 
 from ultralytics import YOLO
 from pathlib import Path
@@ -41,17 +37,10 @@ MODEL_PATH = (
     BASE_DIR / "runs" / "detect" / "runs" /
     "PPE" / "YOLO26m_GPU" / "weights" / "best.pt"
 )
-
 # LOGIN CREDENTIALS
 
-USERNAME = input("Create your login username: ").strip()
-PASSWORD = getpass("Create your login password: ")
-
-if not USERNAME or not PASSWORD:
-    raise ValueError("Username and password cannot be empty.")
-
-PASSWORD_HASH = generate_password_hash(PASSWORD)
-
+USERNAME = "admin"
+PASSWORD = "SafeVision@2026"
 # LOAD TRAINED MODEL
 
 if not MODEL_PATH.exists():
@@ -118,35 +107,28 @@ def home():
 
 
 # LOGIN PAGE
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
-
     if "username" in session:
         return redirect(url_for("home"))
 
     error = None
 
     if request.method == "POST":
-
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
         if (
             secrets.compare_digest(username, USERNAME)
-            and check_password_hash(PASSWORD_HASH, password)
+            and secrets.compare_digest(password, PASSWORD)
         ):
-
             session.clear()
             session["username"] = username
-
             return redirect(url_for("home"))
 
         error = "Invalid username or password."
 
     return render_template("login.html", error=error)
-
-
 # LOGOUT
 
 @app.route("/logout")
@@ -262,9 +244,10 @@ def health():
 
 
 if __name__ == "__main__":
+    import os
 
     app.run(
-        host="127.0.0.1",
-        port=5000,
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
