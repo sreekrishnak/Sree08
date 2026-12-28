@@ -1,0 +1,62 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SafeVision AI - PPE Detection</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+
+<body>
+
+<header>
+    <div class="header-content">
+        <div>
+            <h1>SafeVision AI</h1>
+            <p>CNN-Based Personal Protective Equipment Detection</p>
+        </div>
+
+        <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+    </div>
+</header>
+
+<main>
+
+    <section class="card">
+        <h2>Upload PPE Image</h2>
+
+        <p>Select an image to detect Personal Protective Equipment.</p>
+
+        <input
+            type="file"
+            id="imageInput"
+            accept="image/*"
+        >
+
+        <button onclick="detectImage()">Detect PPE</button>
+
+        <p id="status">Waiting for image upload...</p>
+
+        <h3>Image Preview</h3>
+        <div id="preview"></div>
+    </section>
+
+    <section class="card">
+
+        <h2>Detection Results</h2>
+
+        <div id="result">
+            Your detection result will appear here.
+        </div>
+
+        <div id="details"></div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

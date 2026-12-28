@@ -1,0 +1,23 @@
+﻿myenv/
+__pycache__/
+*.pyc
+.env
+.venv/
+.vscode/
+.idea/
+
+# Training datasets
+PPE_COMBINED/
+PPE.v9-v5.coco/
+ppe.v2i.coco/
+ppe.v2i.coco_clean/
+ppe_dataset-*/
+ppe_v2_temp/
+
+# Dataset archives
+*.zip
+*.csv
+
+# Training files
+runs/
+yolo26m.pt
