@@ -32,11 +32,7 @@ app.config.update(
 CORS(app)
 
 BASE_DIR = Path(__file__).resolve().parent
-
-MODEL_PATH = (
-    BASE_DIR / "runs" / "detect" / "runs" /
-    "PPE" / "YOLO26m_GPU" / "weights" / "best.pt"
-)
+MODEL_PATH = BASE_DIR / "best.pt"
 # LOGIN CREDENTIALS
 
 USERNAME = "admin"
