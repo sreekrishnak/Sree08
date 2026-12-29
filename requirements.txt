@@ -3,4 +3,4 @@ flask-cors
 ultralytics
 opencv-python-headless
 numpy
-werkzeug
+gunicorn
