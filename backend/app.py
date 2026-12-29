@@ -1,89 +1,72 @@
-﻿from flask import (
-    Flask, render_template, request,
-    jsonify, redirect, url_for, session
-)
-
-from flask_cors import CORS
-
-from ultralytics import YOLO
+import os
+import base64
+import secrets
 from pathlib import Path
 from functools import wraps
-from getpass import getpass
 
-import secrets
 import cv2
 import numpy as np
-import base64
 import torch
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    redirect,
+    url_for,
+    session
+)
+
+from ultralytics import YOLO
 
 
 app = Flask(__name__)
 
-# Stable secret key for local development.
-# Keep this value private.
-app.secret_key = "SafeVision-CNN-2026-Private-Session-Key"
+# Configuration
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "SafeVision-Development-Secret-Key"
+)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("RENDER") is not None,
     MAX_CONTENT_LENGTH=10 * 1024 * 1024
 )
 
-CORS(app)
-
+# Project paths
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "best.pt"
-# LOGIN CREDENTIALS
 
-USERNAME = "admin"
-PASSWORD = "SafeVision@2026"
-# LOAD TRAINED MODEL
+# Login credentials
+USERNAME = os.environ.get("APP_USERNAME", "admin")
+PASSWORD = os.environ.get("APP_PASSWORD", "SafeVision@2026")
 
+# Load trained model
 if not MODEL_PATH.exists():
     raise FileNotFoundError(
-        f"Trained model not found: {MODEL_PATH}"
+        f"Model not found: {MODEL_PATH}"
     )
 
-print("\nLoading CNN PPE model...")
+print("Loading SafeVision AI model...")
 
 model = YOLO(str(MODEL_PATH))
 
-DEVICE = 0 if torch.cuda.is_available() else "cpu"
+DEVICE = "cpu"
 
 print("Model loaded successfully!")
-print("Device:", DEVICE)
+print("Classes:", model.names)
 
 
-# PREVENT BROWSER CACHING OF PRIVATE PAGES
-
-@app.after_request
-def add_security_headers(response):
-
-    response.headers["Cache-Control"] = (
-        "no-store, no-cache, must-revalidate, private"
-    )
-
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
-
-    return response
-
-
-# LOGIN PROTECTION
-
+# Login protection
 def login_required(function):
 
     @wraps(function)
     def wrapper(*args, **kwargs):
 
         if "username" not in session:
-
-            if request.path == "/detect":
-                return jsonify({
-                    "success": False,
-                    "error": "Please login first."
-                }), 401
-
             return redirect(url_for("login"))
 
         return function(*args, **kwargs)
@@ -91,26 +74,17 @@ def login_required(function):
     return wrapper
 
 
-# HOME PAGE
-
-@app.route("/")
-def home():
-
-    if "username" not in session:
-        return redirect(url_for("login"))
-
-    return render_template("index.html")
-
-
-# LOGIN PAGE
+# Login page
 @app.route("/login", methods=["GET", "POST"])
 def login():
+
     if "username" in session:
         return redirect(url_for("home"))
 
     error = None
 
     if request.method == "POST":
+
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
@@ -118,15 +92,29 @@ def login():
             secrets.compare_digest(username, USERNAME)
             and secrets.compare_digest(password, PASSWORD)
         ):
+
             session.clear()
             session["username"] = username
+
             return redirect(url_for("home"))
 
         error = "Invalid username or password."
 
-    return render_template("login.html", error=error)
-# LOGOUT
+    return render_template(
+        "login.html",
+        error=error
+    )
 
+
+# Home page
+@app.route("/")
+@login_required
+def home():
+
+    return render_template("index.html")
+
+
+# Logout
 @app.route("/logout")
 def logout():
 
@@ -135,8 +123,7 @@ def logout():
     return redirect(url_for("login"))
 
 
-# PPE DETECTION
-
+# PPE Detection
 @app.route("/detect", methods=["POST"])
 @login_required
 def detect():
@@ -144,6 +131,7 @@ def detect():
     try:
 
         if "image" not in request.files:
+
             return jsonify({
                 "success": False,
                 "error": "Please upload an image."
@@ -154,19 +142,23 @@ def detect():
         image_bytes = file.read()
 
         image_array = np.frombuffer(
-            image_bytes, np.uint8
+            image_bytes,
+            dtype=np.uint8
         )
 
         image = cv2.imdecode(
-            image_array, cv2.IMREAD_COLOR
+            image_array,
+            cv2.IMREAD_COLOR
         )
 
         if image is None:
+
             return jsonify({
                 "success": False,
                 "error": "Invalid image."
             }), 400
 
+        # Run trained model
         results = model.predict(
             source=image,
             conf=0.25,
@@ -184,6 +176,7 @@ def detect():
             for box in result.boxes:
 
                 class_id = int(box.cls[0])
+
                 confidence = float(box.conf[0])
 
                 coordinates = list(
@@ -191,15 +184,24 @@ def detect():
                 )
 
                 detections.append({
+
                     "class": model.names[class_id],
-                    "confidence": round(confidence * 100, 2),
+
+                    "confidence": round(
+                        confidence * 100,
+                        2
+                    ),
+
                     "box": coordinates
+
                 })
 
+        # Draw bounding boxes
         annotated_image = result.plot()
 
         success, buffer = cv2.imencode(
-            ".jpg", annotated_image
+            ".jpg",
+            annotated_image
         )
 
         if not success:
@@ -210,40 +212,58 @@ def detect():
         ).decode("utf-8")
 
         return jsonify({
+
             "success": True,
+
             "image": image_base64,
+
             "detections": detections,
+
             "total_detections": len(detections)
+
         })
 
-    except Exception as e:
+    except Exception as error:
 
-        print("Detection error:", str(e))
+        print("Detection error:", str(error))
 
         return jsonify({
+
             "success": False,
-            "error": "PPE detection failed. Check the server terminal."
+
+            "error": "PPE detection failed. Check server logs."
+
         }), 500
 
 
-# HEALTH CHECK
-
+# Health check
 @app.route("/health")
-@login_required
 def health():
 
     return jsonify({
+
         "success": True,
-        "message": "CNN PPE Detection is running",
+
+        "message": "SafeVision AI is running",
+
+        "model": "YOLO26m",
+
+        "device": DEVICE,
+
         "classes": model.names
+
     })
 
 
+# Run application
 if __name__ == "__main__":
-    import os
 
     app.run(
+
         host="0.0.0.0",
+
         port=int(os.environ.get("PORT", 5000)),
+
         debug=False
+
     )

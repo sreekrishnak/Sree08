@@ -1,4 +1,3 @@
-
 async function detectImage() {
 
     const input = document.getElementById("imageInput");
@@ -12,9 +11,11 @@ async function detectImage() {
     }
 
     const formData = new FormData();
+
     formData.append("image", input.files[0]);
 
     status.innerText = "Detecting PPE... Please wait.";
+
     result.innerHTML = "";
     details.innerHTML = "";
 
@@ -22,20 +23,23 @@ async function detectImage() {
 
         const response = await fetch("/detect", {
             method: "POST",
-            body: formData
+            body: formData,
+            credentials: "same-origin"
         });
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-            throw new Error(data.error || "Detection failed");
+            throw new Error(data.error || "Detection failed.");
         }
 
         status.innerText = "Detection completed successfully!";
 
         result.innerHTML = `
-            <img src="data:image/jpeg;base64,${data.image}"
-                 alt="PPE Detection Result">
+            <img
+                src="data:image/jpeg;base64,${data.image}"
+                alt="PPE Detection Result"
+            >
         `;
 
         details.innerHTML = `
@@ -43,14 +47,19 @@ async function detectImage() {
         `;
 
         if (data.detections.length === 0) {
-            details.innerHTML += "<p>No PPE objects detected.</p>";
+
+            details.innerHTML += `
+                <p>No PPE objects detected.</p>
+            `;
+
         }
 
         data.detections.forEach((item, index) => {
 
             details.innerHTML += `
                 <div class="detection">
-                    ${index + 1}. <strong>${item.class}</strong>
+                    ${index + 1}.
+                    <strong>${item.class}</strong>
                     — ${item.confidence}% confidence
                 </div>
             `;
@@ -60,9 +69,11 @@ async function detectImage() {
     } catch (error) {
 
         status.innerText = "Detection failed!";
+
         result.innerText = error.message;
 
     }
+
 }
 
 
@@ -77,8 +88,10 @@ document.getElementById("imageInput").addEventListener(
         const preview = document.getElementById("preview");
 
         preview.innerHTML = `
-            <img src="${URL.createObjectURL(file)}"
-                 alt="Uploaded image preview">
+            <img
+                src="${URL.createObjectURL(file)}"
+                alt="Uploaded image preview"
+            >
         `;
 
     }
